@@ -71,6 +71,8 @@ p,.sub{text-wrap:pretty}
 </style><style>
 .v3f h2{font-size:28px}.v3f p{margin-top:6px}.v3f{padding:28px;box-shadow:0 10px 34px #0000001a}.v3f .btn{min-height:56px;font-size:18px}.v3f input,.v3f select{min-height:52px}.v3f .fine{font-size:14px;text-align:center}.v3f .pick{color:var(--ot)}.v3f [hidden]{display:none}.ok{padding:24px 0}.crewl{margin-top:16px;color:var(--mute)}.crewl a{color:var(--ot);font-weight:600}#how .rc{margin-top:18px}#rules details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 20px}.rules{align-items:start}.v3end .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
 @media(max-width:600px){.v3f{padding:20px;grid-template-columns:1fr 1fr;gap:14px}.hero{padding-top:26px}.hero .wrap{gap:20px}.hero h1{font-size:38px}.hero .sub{font-size:17px;margin:12px 0 0}.eye{font-size:15px;margin-bottom:10px}.tag{margin-top:14px;font-size:15px}.box{padding:18px}.g3{gap:10px;margin-top:20px}.box:has(>svg){display:grid;grid-template-columns:34px 1fr;column-gap:14px}.box>svg{grid-row:1/3;width:30px;height:30px}.box:has(>svg) p{margin-top:2px}#how .box{padding:16px;display:grid;grid-template-columns:36px 1fr;column-gap:14px}#how .box .n{grid-row:1/3;width:34px;height:34px;font-size:17px;margin:0}#how .box h3{font-size:20px}#how .box p{font-size:16px;margin-top:2px}.gal img:nth-of-type(n+2){display:none}.rules{gap:8px}}
+</style><style>
+#how .whyus{margin-bottom:clamp(36px,4vw,52px);padding-bottom:clamp(36px,4vw,52px);border-bottom:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}#how .whyus h2{font-size:clamp(32px,4.4vw,46px)}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:26px}#how .whyus .box{display:grid;grid-template-columns:44px 1fr;column-gap:18px}#how .whyus .n{grid-row:1/3;margin:0}#how .whyus .by{margin-top:20px;font-weight:600}@media(max-width:600px){.g2{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:20px}#how .whyus .box{grid-template-columns:36px 1fr;column-gap:14px}}
 </style>
 </head>
 <body>
@@ -93,7 +95,12 @@ p,.sub{text-wrap:pretty}
 </div></section>
 
 <section class="band alt" id="how"><div class="wrap">
-<div class="why"><h2>Home part of the month? Don't pay rent for all of it.</h2><div><p>Right now you pay a full month for a place that sits empty while you're on site, or you bounce between hotels with your bags.</p><p>With RotaHaus, members share one furnished suite and are never home at the same time.</p><p>Started by a tradesperson who works oilfield rotations.</p></div></div>
+<div class="whyus"><h2>Why choose RotaHaus?</h2><p class="sub">Stop paying full rent for a place you're hardly in.</p>
+<ul class="g2"><li class="box"><div class="n" aria-hidden="true">✓</div><h3>The whole place to yourself</h3><p>Your RotaMates are on site when you're home, so you never share it at the same time.</p></li>
+<li class="box"><div class="n" aria-hidden="true">✓</div><h3>More money in your pocket</h3><p>Why pay for a place that sits empty while you're on site? Split it with your RotaMates, from $599 a month on 14/7.</p></li>
+<li class="box"><div class="n" aria-hidden="true">✓</div><h3>No 12-month lease</h3><p>Stay month to month. Leaving? Just give one full month's notice.</p></li>
+<li class="box"><div class="n" aria-hidden="true">✓</div><h3>Nothing to set up</h3><p>Furniture, utilities and Wi-Fi are included. Bring your bag and you're home.</p></li></ul>
+<p class="by">Started by a tradesperson who works oilfield rotations.</p></div>
 <h2>How it works</h2><p class="sub">You and your RotaMates don't need to work for the same company.</p>
 <ol class="g3"><li class="box"><div class="n">1</div><h3>Join the waitlist</h3><p>Tell us your rotation and when your next days off start.</p></li><li class="box"><div class="n">2</div><h3>Get matched</h3><p>We work to pair you with RotaMates on a matching rotation, from any company or site.</p></li><li class="box"><div class="n">3</div><h3>Come home to your suite</h3><p>It's cleaned and ready when you land, and your things come back out of storage.</p></li></ol>
 <div class="rc" role="img" aria-label="Rotation chart over 21 days: RotaMate 1 is home days 1 to 7, RotaMate 2 days 8 to 14, RotaMate 3 days 15 to 21.">
@@ -163,6 +170,7 @@ form.addEventListener('submit',async e=>{
 });
 }
 </script>
+
 
 
 
