@@ -61,7 +61,7 @@
         ${B.map(b => { const m = byId(b.member_id); return `<tr data-id="${b.id}">
           <td>${E(new Date(b.created_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" }))}</td>
           <td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div><div class="muted"><b>${E(b.contact || "Email")}</b>${b.contact_phone ? " · " + E(b.contact_phone) : ""}</div></td>
-          <td>${E(b.service)}</td><td>${b.wanted_date ? RH.fmt(b.wanted_date) : "Any"}</td><td>${E(b.note || "")}</td>
+          <td>${E(b.service)}</td><td>${b.wanted_date ? RH.fmt(b.wanted_date) : "Any"}</td><td>${E(b.note || "")}${b.place_name ? `<div><b>Wants:</b> <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.place_name + " " + (b.place_address || "") + " Edmonton")}" target="_blank" rel="noopener">${E(b.place_name)}</a>${b.place_phone ? " · " + E(b.place_phone) : ""}</div>` : '<div class="muted">You choose the place</div>'}</td>
           <td><select data-f="status">${["Requested", "Booked", "Done", "Cancelled"].map(s => `<option ${s === b.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
           <td><input data-f="booked_with" type="text" value="${E(b.booked_with || "")}" placeholder="Shop"></td>
           <td><input data-f="booked_for" type="datetime-local" value="${b.booked_for ? E(toLocal(b.booked_for)) : ""}"></td>

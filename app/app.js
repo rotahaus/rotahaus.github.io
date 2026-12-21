@@ -221,7 +221,7 @@
       <div class="card" style="display:flex;flex-direction:column;gap:12px">
         <div><div class="field">STATUS</div>${badge(b.status)}</div>
         <div><div class="field">WHEN</div><b>${E(whenText(b))}</b></div>
-        <div><div class="field">WHERE</div><b>${b.booked_with ? E(b.booked_with) : "We'll confirm the shop"}</b></div>
+        <div><div class="field">WHERE</div><b>${b.booked_with ? E(b.booked_with) : b.place_name ? E(b.place_name) + " (your pick, not confirmed yet)" : "We'll confirm the shop"}</b>${!b.booked_with && b.place_address ? `<div class="muted">${E(b.place_address)}</div>` : ""}</div>
         ${b.note ? `<div><div class="field">DETAILS</div>${E(b.note)}</div>` : ""}
         ${b.contact ? `<div><div class="field">WE'LL REACH YOU BY</div>${E(b.contact)}${b.contact_phone ? " · " + E(b.contact_phone) : ""}</div>` : ""}
       </div>
@@ -247,9 +247,10 @@
   function renderBook(done) {
     const b = st.book || (st.book = { service: "", wanted_date: "", note: "" });
     if (!b.contact) b.contact = st.member.phone ? "Text" : "Email";
+    if (!b.where) b.where = "pick";
     if (done) {
-      view.innerHTML = `<h1>Request sent</h1><div class="card"><b>${E(done.service)}</b><div class="muted">${done.wanted_date ? RH.fmt(done.wanted_date) : "Any day in your home week"}</div>
-        <p>We'll book it and let you know the time and place. You'll see it on your Home screen.</p></div>
+      view.innerHTML = `<h1>Request sent</h1><div class="card"><b>${E(done.service)}</b><div class="muted">${done.wanted_date ? RH.fmt(done.wanted_date) : "Any day in your home week"}${done.place ? " · " + E(done.place.name) : ""}</div>
+        <p>We'll handle everything with the shop or clinic. When it's booked, you'll get the confirmed time and place, and it shows on your Home screen.</p></div>
         <button class="main" id="again">Book something else</button>`;
       $("#again").onclick = () => renderBook();
       return;
@@ -257,33 +258,70 @@
     const days = homeDays();
     view.innerHTML = `
       <h1>Book for your days off</h1>
-      <p class="sub">Tell us what you need. We book it during your home week and confirm with you.</p>
+      <p class="sub">Tell us what you need. We deal with the shop or clinic for you. You just get the confirmed time.</p>
       ${st.member.lives_in_edmonton === false ? `<div class="card" style="background:var(--warnbg);color:var(--warn)"><b>Booking is Edmonton-only for now.</b> Your reminders work anywhere. Send a request anyway and we'll tell you if we can help in your city.</div>` : ""}
       <label>What do you need?</label>${pills("service", RH.SERVICES, b.service)}
+      ${whereHTML(b)}
       <label for="wd">Which day?</label>
       <select id="wd"><option value="">Any day in my home week</option>${days.map(d => `<option value="${d}" ${b.wanted_date === d ? "selected" : ""}>${RH.fmt(d)}</option>`).join("")}</select>
       <label for="nt">Details (optional)</label>
       <textarea id="nt" placeholder="e.g. Ford F-150, synthetic oil. Or: fade, morning if possible.">${E(b.note)}</textarea>
-      <label>Best way to reach you about this</label>
+      <label>How should we send you the confirmed time?</label>
       ${pills("contact", ["Text", "Call", "Email"], b.contact)}
       ${b.contact !== "Email" ? `<input id="bp" type="tel" inputmode="tel" placeholder="Mobile number" value="${E(b.phone || st.member.phone || "")}" style="margin-top:10px">` : ""}
       <button class="main" id="send">Send request</button><div id="msg"></div>`;
-    const keep = () => { b.wanted_date = $("#wd").value; b.note = $("#nt").value; if ($("#bp")) b.phone = $("#bp").value; };
-    bindPills((g, v) => { keep(); b[g] = v; renderBook(); });
+    const keep = () => { b.wanted_date = $("#wd").value; b.note = $("#nt").value; if ($("#bp")) b.phone = $("#bp").value; if ($("#area")) b.area = $("#area").value; };
+    bindPills((g, v) => { keep(); if (g === "service" && v !== b.service) { b.places = null; b.place = null; b.placeErr = ""; } b[g] = v; renderBook(); });
+    const search = async (getLoc) => {
+      keep(); b.loading = true; b.placeErr = ""; b.places = null; b.place = null; renderBook();
+      try { const loc = await getLoc(); b.places = await RHPlaces.nearby(b.service, loc.lat, loc.lon, 6); if (!b.places.length) b.placeErr = "Nothing found nearby. Pick \"You choose for me\" and we'll find one."; }
+      catch (e) { b.placeErr = e.message; }
+      b.loading = false; renderBook();
+    };
+    if ($("#near")) $("#near").onclick = () => search(RHPlaces.myLocation);
+    if ($("#areaGo")) $("#areaGo").onclick = () => { const a = ($("#area").value || "").trim(); if (!a) return; search(() => RHPlaces.lookup(a)); };
+    view.querySelectorAll("[data-place]").forEach(el => el.onclick = e => {
+      if (e.target.closest("a")) return;
+      keep(); const p = b.places[+el.dataset.place]; b.place = b.place && b.place.name === p.name ? null : p; renderBook();
+    });
     $("#send").onclick = async () => {
       keep();
       if (!b.service) { $("#msg").innerHTML = '<p class="err">Pick what you need.</p>'; return; }
+      if (b.where === "choose" && RHPlaces.hasPlaces(b.service) && !b.place) { $("#msg").innerHTML = '<p class="err">Tap a place in the list, or choose "You choose for me".</p>'; return; }
       const digits = (b.phone || "").replace(/\D/g, "");
       if (b.contact !== "Email" && (digits.length < 10 || digits.length > 11)) { $("#msg").innerHTML = '<p class="err">Add your mobile number, or choose Email.</p>'; return; }
       $("#send").disabled = true;
       try {
         await RHData.addBooking({ member_id: st.session.user.id, service: b.service, wanted_date: b.wanted_date || null, note: b.note.trim() || null,
-          contact: b.contact, contact_phone: b.contact === "Email" ? null : b.phone.trim() });
+          contact: b.contact, contact_phone: b.contact === "Email" ? null : b.phone.trim(),
+          ...(b.where === "choose" && b.place ? { place_name: b.place.name, place_address: b.place.address || null, place_phone: b.place.phone || null, place_lat: b.place.lat, place_lon: b.place.lon } : {}) });
         if (b.contact !== "Email" && !st.member.phone) { await RHData.saveMember({ ...st.member, phone: b.phone.trim() }); await loadAll(); }
         st.bookings = await RHData.bookings(st.session.user.id);
         const sent = { ...b }; st.book = null; renderBook(sent);
       } catch (e) { $("#msg").innerHTML = '<p class="err">' + E(e.message) + '</p>'; $("#send").disabled = false; }
     };
+  }
+
+  // "Where?" step: let RotaHaus choose, or pick from the closest places on the map
+  function whereHTML(b) {
+    if (!b.service) return "";
+    if (!RHPlaces.hasPlaces(b.service)) return b.service === "Ticket renewal course" ? '<div class="muted" style="margin-top:10px">We\'ll book a certified course near you.</div>' : "";
+    let h = `<label>Where?</label>${pills("where", [["pick", "You choose for me"], ["choose", "I'll pick from places near me"]], b.where)}`;
+    if (b.where !== "choose") return h + '<div class="muted" style="margin-top:6px">We pick a good place close to you, often a RotaHaus partner.</div>';
+    if (b.loading) return h + '<div class="card muted">Finding places near you…</div>';
+    if (!b.places) {
+      h += `<button class="main slim" id="near" style="margin-top:12px">📍 Find ${E(b.service.toLowerCase())} near me</button>
+        <div class="row" style="margin-top:10px"><input id="area" type="text" placeholder="Or type your area or postal code" value="${E(b.area || "")}"><button class="ghost" id="areaGo">Search</button></div>`;
+    } else {
+      h += `<div class="muted" style="margin:10px 0 4px">Tap one. Closest first.</div>` + b.places.map((p, i) => {
+        const on = b.place && b.place.name === p.name;
+        return `<button class="tap" data-place="${i}" style="${on ? "outline:2px solid var(--btn)" : ""}"><span><div class="t">${on ? "✓ " : ""}${E(p.name)}</div>
+          <div class="s">${p.km < 1 ? Math.round(p.km * 1000) + " m" : p.km.toFixed(1) + " km"}${p.address ? " · " + E(p.address) : ""}</div></span>
+          <a class="link" href="${RHPlaces.mapLink(p)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:14px">Map</a></button>`;
+      }).join("") + `<button class="link" id="near">Search again</button>`;
+    }
+    if (b.placeErr) h += `<p class="err">${E(b.placeErr)}</p>`;
+    return h;
   }
 
   // ---------- Tickets ----------
