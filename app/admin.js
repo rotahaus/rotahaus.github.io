@@ -107,7 +107,7 @@
   }
 
   function trialCell(iso) {
-    const j = new Date(iso), end = RH.addDays(new Date(j.getFullYear(), j.getMonth(), j.getDate()), 30), left = Math.round((end - RH.today()) / 86400000);
+    const j = new Date(iso), end = RH.addDays(new Date(j.getFullYear(), j.getMonth(), j.getDate()), 60), left = Math.round((end - RH.today()) / 86400000);
     return RH.fmt(RH.toISO(end)) + (left > 0 ? ` <span class="muted">(${left}d)</span>` : ' <span class="badge b-warn">Ended</span>');
   }
   const CAT_NAMES = { D: "Dentist", M: "Doctor / clinic", O: "Eye care", P: "Physio", C: "Chiropractor", H: "Hair", K: "Massage", L: "Dry cleaning",
@@ -140,7 +140,7 @@
     const cell = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
     const lines = [head.map(cell).join(",")].concat(rows.map(({ m, w }) => [m.first_name, m.email, m.phone || "", m.rotation, w ? w.start : "", m.lives_in_edmonton ? "Yes" : "No",
       payLabel(m), T.filter(t => t.member_id === m.id).map(t => t.name).join("; "), m.created_at ? m.created_at.slice(0, 10) : "",
-      m.created_at ? (d => RH.toISO(RH.addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), 30)))(new Date(m.created_at)) : ""].map(cell).join(",")));
+      m.created_at ? (d => RH.toISO(RH.addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), 60)))(new Date(m.created_at)) : ""].map(cell).join(",")));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = "rotahaus-members.csv"; a.click();
   }
 
