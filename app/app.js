@@ -260,7 +260,8 @@
       <h1>Book for your days off</h1>
       <p class="sub">Tell us what you need. We deal with the shop or clinic for you. You just get the confirmed time.</p>
       ${st.member.lives_in_edmonton === false ? `<div class="card" style="background:var(--warnbg);color:var(--warn)"><b>Booking is Edmonton-only for now.</b> Your reminders work anywhere. Send a request anyway and we'll tell you if we can help in your city.</div>` : ""}
-      <label>What do you need?</label>${pills("service", RH.SERVICES, b.service)}
+      <label>What do you need?</label>
+      ${RH.SERVICE_GROUPS.map(([g, list]) => `${g ? `<div class="muted" style="margin:10px 0 6px;font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase">${g}</div>` : '<div style="height:10px"></div>'}${pills("service", list, b.service)}`).join("")}
       ${whereHTML(b)}
       <label for="wd">Which day?</label>
       <select id="wd"><option value="">Any day in my home week</option>${days.map(d => `<option value="${d}" ${b.wanted_date === d ? "selected" : ""}>${RH.fmt(d)}</option>`).join("")}</select>
@@ -305,7 +306,11 @@
   // "Where?" step: let RotaHaus choose, or pick from the closest places on the map
   function whereHTML(b) {
     if (!b.service) return "";
-    if (!RHPlaces.hasPlaces(b.service)) return b.service === "Ticket renewal course" ? '<div class="muted" style="margin-top:10px">We\'ll book a certified course near you.</div>' : "";
+    if (!RHPlaces.hasPlaces(b.service)) {
+      const note = { "Ticket renewal course": "We'll book a certified course near you.", "House cleaning": "We send a trusted cleaner while you're away or home. Tell us the size of your place in Details.",
+        "Snow removal": "We line up snow clearing for while you're at camp. Add your address in Details.", "Other": "Tell us what you need in Details and we'll sort it out." }[b.service];
+      return note ? `<div class="muted" style="margin-top:10px">${note}</div>` : "";
+    }
     let h = `<label>Where?</label>${pills("where", [["pick", "You choose for me"], ["choose", "I'll pick from places near me"]], b.where)}`;
     if (b.where !== "choose") return h + '<div class="muted" style="margin-top:6px">We pick a good place close to you, often a RotaHaus partner.</div>';
     if (b.loading) return h + '<div class="card muted">Finding places near you…</div>';

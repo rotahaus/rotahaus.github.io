@@ -59,6 +59,12 @@
     },
     async cancelBooking(id) { return API.updateBooking(id, { status: "Cancelled" }); },
 
+    // ----- places (Edmonton list in the database) -----
+    async places(cats) {
+      if (S.demo) return [];
+      return q(S.sb.from("places").select("name,address,phone,lat,lon,partner").in("cat", cats).limit(1000));
+    },
+
     // ----- admin -----
     async allMembers() { if (S.demo) return db().members; return q(S.sb.from("members").select("*").order("created_at", { ascending: false })); },
     async allTickets() { if (S.demo) return db().tickets; return q(S.sb.from("tickets").select("*").order("expires_on")); },

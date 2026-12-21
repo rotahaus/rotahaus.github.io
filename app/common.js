@@ -7,7 +7,16 @@
   // Any "days on/days off" works, e.g. "18/10". Returns [on, off] or null.
   function parseRot(s) { const m = /^(\d{1,2})\/(\d{1,2})$/.exec(String(s || "").trim()); if (!m) return null; const on = +m[1], off = +m[2]; return on >= 1 && off >= 1 && on + off <= 90 ? [on, off] : null; }
   const TICKETS = ["H2S Alive", "First Aid", "CSTS", "Fall Protection", "Driver's licence"];
-  const SERVICES = ["Haircut", "Oil change", "Tire swap", "Car detailing", "Ticket renewal course", "Dentist", "Doctor", "Other"];
+  const SERVICE_GROUPS = [
+    ["Personal", ["Haircut", "Massage", "Dry cleaning"]],
+    ["Health", ["Dentist", "Doctor", "Eye exam", "Physio"]],
+    ["Vehicle", ["Oil change", "Tire swap", "Car detailing", "Licence & registration"]],
+    ["Home", ["House cleaning", "Snow removal", "Furnace service"]],
+    ["Pets", ["Vet", "Pet grooming"]],
+    ["Work", ["Ticket renewal course"]],
+    ["", ["Other"]]
+  ];
+  const SERVICES = SERVICE_GROUPS.flatMap(g => g[1]);
 
   function toDate(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
   function toISO(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
@@ -51,5 +60,5 @@
     return { demo: true, cfg };
   }
 
-  window.RH = { PRESETS, parseRot, TICKETS, SERVICES, homeWeeks, fmt, daysLeft, toISO, today, addDays, LOGO, esc, makeStore };
+  window.RH = { PRESETS, parseRot, SERVICE_GROUPS, TICKETS, SERVICES, homeWeeks, fmt, daysLeft, toISO, today, addDays, LOGO, esc, makeStore };
 })();
