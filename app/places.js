@@ -1,11 +1,11 @@
 // Nearby places for a service, from OpenStreetMap (free, no key).
 (function () {
   // Service -> place categories in the database (D dentist, M doctor/clinic, H hair, T tires, R car repair,
-  // W car wash, O eye care, P physio, K massage, L dry cleaning, V vet, Y pet grooming, A furnace/HVAC, G registry).
+  // W car wash, O eye care, C chiropractor, P physio, K massage, L dry cleaning, V vet, Y pet grooming, A furnace/HVAC, G registry).
   // Services not listed are picked by RotaHaus.
   const CATS = {
     "Haircut": ["H"], "Massage": ["K"], "Dry cleaning": ["L"],
-    "Dentist": ["D"], "Doctor": ["M"], "Eye exam": ["O"], "Physio": ["P"],
+    "Dentist": ["D"], "Doctor": ["M"], "Eye exam": ["O"], "Physio": ["P"], "Chiropractor": ["C"],
     "Oil change": ["R"], "Tire swap": ["T", "R"], "Car detailing": ["W"], "Licence & registration": ["G"],
     "Furnace service": ["A"], "Vet": ["V"], "Pet grooming": ["Y"]
   };

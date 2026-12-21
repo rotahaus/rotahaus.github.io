@@ -9,7 +9,7 @@
   const TICKETS = ["H2S Alive", "First Aid", "CSTS", "Fall Protection", "Driver's licence"];
   const SERVICE_GROUPS = [
     ["Personal", ["Haircut", "Massage", "Dry cleaning"]],
-    ["Health", ["Dentist", "Doctor", "Eye exam", "Physio"]],
+    ["Health", ["Dentist", "Doctor", "Eye exam", "Physio", "Chiropractor"]],
     ["Vehicle", ["Oil change", "Tire swap", "Car detailing", "Licence & registration"]],
     ["Home", ["House cleaning", "Snow removal", "Furnace service"]],
     ["Pets", ["Vet", "Pet grooming"]],
