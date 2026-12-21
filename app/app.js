@@ -101,7 +101,7 @@
     const d = st.draft || (st.draft = { first_name: "", rotation: "", first_day_off: "", lives_in_edmonton: "true", tickets: {}, consent: false });
     view.innerHTML = `
       <h1>Set up your account</h1>
-      <p class="sub">Takes about a minute. Free for your first 30 days, then $3.99 a month. We use this to work out your home weeks and remind you before tickets expire.</p>
+      <p class="sub">Takes about a minute. Free for your first 30 days. After that: Alerts $3.99 a month, or Concierge $7.99 a month and we book everything for you. We use this to work out your home weeks and remind you before tickets expire.</p>
       <label for="fn">First name</label>
       <input id="fn" type="text" autocomplete="given-name" value="${E(d.first_name)}">
       <label for="ph">Mobile number (optional)</label>
@@ -185,8 +185,8 @@
         <h1>${head}</h1>
         <div class="muted">Home week: ${short(w.start)} – ${short(w.end)}</div>
       </div>
-      ${m.pay_answer ? "" : `<div class="card"><b>Quick question</b><div class="muted" style="margin:4px 0 10px">After your free 30 days, would you pay $3.99 a month for this?</div>
-        <div class="pills"><button class="pill" data-pay="yes">Yes</button><button class="pill" data-pay="maybe">Maybe</button><button class="pill" data-pay="no">No</button></div></div>`}
+      ${m.pay_answer ? "" : `<div class="card"><b>Quick question</b><div class="muted" style="margin:4px 0 10px">After your free 30 days, which would you pick?</div>
+        <div class="pills"><button class="pill" data-pay="concierge">Concierge $7.99</button><button class="pill" data-pay="alerts">Alerts $3.99</button><button class="pill" data-pay="no">Neither</button></div></div>`}
       <h2>Booked for your home week</h2>
       ${open.length ? open.map(b => `<button class="tap" data-open="${b.id}"><span><div class="t">${E(title(b))}</div><div class="s">${E(whenText(b))}</div></span>${badge(b.status)}</button>`).join("")
         : '<div class="muted">Nothing booked yet.</div>'}
@@ -207,7 +207,7 @@
     });
     view.querySelectorAll("[data-pay]").forEach(b => b.onclick = async () => {
       const a = b.dataset.pay;
-      await RHData.saveMember({ ...m, pay_answer: a, would_pay: a === "yes" ? true : a === "no" ? false : null });
+      await RHData.saveMember({ ...m, pay_answer: a, would_pay: a === "no" ? false : true });
       await loadAll(); renderHome(); toast("Thanks!");
     });
   }
@@ -365,8 +365,8 @@
   function trialText(m) {
     const end = trialEnd(m), left = Math.round((end - RH.today()) / 86400000);
     const when = end.toLocaleDateString("en-CA", { month: "long", day: "numeric" });
-    return left > 0 ? `Free trial: ${left} day${left === 1 ? "" : "s"} left (until ${when}). Then $3.99 a month, locked in for the first 100 members. Cancel anytime.`
-      : "Your free 30 days are over. $3.99 a month, locked in for the first 100 members. Cancel anytime.";
+    const plans = "<br><br><b>Concierge, $7.99 a month:</b> we book everything for your days off, plus all alerts.<br><b>Alerts, $3.99 a month:</b> home-week and ticket reminders only.<br><br>Prices locked in for the first 100 members. Cancel anytime.";
+    return (left > 0 ? `Free trial: ${left} day${left === 1 ? "" : "s"} left (until ${when}). Everything is included until then.` : "Your free 30 days are over.") + plans;
   }
 
   // ---------- Me ----------

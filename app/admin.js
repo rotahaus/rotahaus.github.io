@@ -49,7 +49,7 @@
       <h1>60-day test</h1>
       <div class="stats">
         <div class="card"><div class="muted">Members</div><div class="n">${M.length}</div></div>
-        <div class="card"><div class="muted">Would pay $3.99</div><div class="n">${pay} <span class="muted">(${pct}%)</span></div></div>
+        <div class="card"><div class="muted">Would pay (either plan)</div><div class="n">${pay} <span class="muted">(${pct}%)</span></div></div>
         <div class="card"><div class="muted">Live in Edmonton</div><div class="n">${yeg}</div></div>
         <div class="card"><div class="muted">Open requests</div><div class="n">${open.length}</div></div>
         <div class="card"><div class="muted">Booked or done</div><div class="n">${B.filter(b => b.status === "Booked" || b.status === "Done").length}</div></div>
@@ -83,7 +83,7 @@
       <div class="card scroll">${expiring.length ? `<table><thead><tr><th>Member</th><th>Ticket</th><th>Expires</th><th>Days left</th></tr></thead><tbody>${expiring.map(t => { const m = byId(t.member_id), n = RH.daysLeft(t.expires_on); return `<tr><td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div></td><td>${E(t.name)}</td><td>${RH.fmt(t.expires_on)}</td><td><span class="badge ${n <= 30 ? "b-red" : "b-warn"}">${n < 0 ? "Expired" : n}</span></td></tr>`; }).join("")}</tbody></table>` : '<div class="muted">None.</div>'}</div>
 
       <h2>All members</h2>
-      <div class="card scroll">${M.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Rotation</th><th>Next home</th><th>Edmonton</th><th>Would pay</th><th>Joined</th><th>Trial ends</th></tr></thead><tbody>${withWeeks.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.phone || "-")}</td><td>${E(m.rotation)}</td><td>${w ? RH.fmt(w.start) : ""}</td><td>${m.lives_in_edmonton ? "Yes" : "No"}</td><td>${payLabel(m)}</td><td>${m.created_at ? E(new Date(m.created_at).toLocaleDateString("en-CA")) : ""}</td><td>${m.created_at ? trialCell(m.created_at) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No members yet.</div>'}</div>`;
+      <div class="card scroll">${M.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Rotation</th><th>Next home</th><th>Edmonton</th><th>Plan pick</th><th>Joined</th><th>Trial ends</th></tr></thead><tbody>${withWeeks.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.phone || "-")}</td><td>${E(m.rotation)}</td><td>${w ? RH.fmt(w.start) : ""}</td><td>${m.lives_in_edmonton ? "Yes" : "No"}</td><td>${payLabel(m)}</td><td>${m.created_at ? E(new Date(m.created_at).toLocaleDateString("en-CA")) : ""}</td><td>${m.created_at ? trialCell(m.created_at) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No members yet.</div>'}</div>`;
 
     view.querySelectorAll("[data-save]").forEach(btn => btn.onclick = async () => {
       const tr = btn.closest("tr"), id = Number(tr.dataset.id), patch = {};
@@ -132,11 +132,11 @@
       });
     } catch (e) { box.innerHTML = '<p class="err">' + E(e.message) + '</p>'; }
   }
-  function payLabel(m) { return m.pay_answer === "yes" ? "Yes" : m.pay_answer === "no" ? "No" : m.pay_answer === "maybe" ? "Maybe" : "Not asked yet"; }
+  function payLabel(m) { return ({ concierge: "Concierge $7.99", alerts: "Alerts $3.99", no: "Neither", yes: "Yes", maybe: "Maybe" })[m.pay_answer] || "Not asked yet"; }
   function toLocal(iso) { const d = new Date(iso); return RH.toISO(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function alertBox(msg) { const p = document.createElement("div"); p.className = "card"; p.style.cssText = "background:#FFF1D6;color:#8A4B00"; p.textContent = msg; view.prepend(p); window.scrollTo(0, 0); }
   function downloadCSV(rows) {
-    const head = ["Name", "Email", "Phone", "Rotation", "Next days off", "Lives in Edmonton?", "Would pay?", "Tickets tracked", "Joined", "Trial ends"];
+    const head = ["Name", "Email", "Phone", "Rotation", "Next days off", "Lives in Edmonton?", "Plan pick", "Tickets tracked", "Joined", "Trial ends"];
     const cell = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
     const lines = [head.map(cell).join(",")].concat(rows.map(({ m, w }) => [m.first_name, m.email, m.phone || "", m.rotation, w ? w.start : "", m.lives_in_edmonton ? "Yes" : "No",
       payLabel(m), T.filter(t => t.member_id === m.id).map(t => t.name).join("; "), m.created_at ? m.created_at.slice(0, 10) : "",
