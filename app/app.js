@@ -382,9 +382,9 @@
   function offerText() {
     const n = st.spots;
     if (n === 0) return "Free for your first 30 days.";
-    return `Free for 60 days for the first ${RH.FOUNDING_SPOTS} members${n != null ? ` (${n} left)` : ""}.`;
+    return "Free for 60 days.";
   }
-  function offerHTML() { return `<div class="card" style="margin-top:14px"><b>${E(offerText())}</b><div class="muted">Then Concierge $7.99 a month or Alerts $3.99. No card needed to start.</div></div>`; }
+  function offerHTML() { return `<div class="card" style="margin-top:14px"><b>${E(offerText())}</b><div class="muted">Then $7.99 a month. No card needed to start.</div></div>`; }
 
   // ---------- Me ----------
   function renderMe() {
