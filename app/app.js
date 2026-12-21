@@ -101,7 +101,7 @@
     const d = st.draft || (st.draft = { first_name: "", rotation: "", first_day_off: "", lives_in_edmonton: "true", tickets: {}, consent: false });
     view.innerHTML = `
       <h1>Set up your account</h1>
-      <p class="sub">Takes about a minute. We use this to work out your home weeks and remind you before tickets expire.</p>
+      <p class="sub">Takes about a minute. Free for your first 30 days, then $3.99 a month. We use this to work out your home weeks and remind you before tickets expire.</p>
       <label for="fn">First name</label>
       <input id="fn" type="text" autocomplete="given-name" value="${E(d.first_name)}">
       <label for="ph">Mobile number (optional)</label>
@@ -185,7 +185,7 @@
         <h1>${head}</h1>
         <div class="muted">Home week: ${short(w.start)} – ${short(w.end)}</div>
       </div>
-      ${m.pay_answer ? "" : `<div class="card"><b>Quick question</b><div class="muted" style="margin:4px 0 10px">After the free test, would you pay $3.99 a month for this?</div>
+      ${m.pay_answer ? "" : `<div class="card"><b>Quick question</b><div class="muted" style="margin:4px 0 10px">After your free 30 days, would you pay $3.99 a month for this?</div>
         <div class="pills"><button class="pill" data-pay="yes">Yes</button><button class="pill" data-pay="maybe">Maybe</button><button class="pill" data-pay="no">No</button></div></div>`}
       <h2>Booked for your home week</h2>
       ${open.length ? open.map(b => `<button class="tap" data-open="${b.id}"><span><div class="t">${E(title(b))}</div><div class="s">${E(whenText(b))}</div></span>${badge(b.status)}</button>`).join("")
@@ -311,6 +311,14 @@
     };
   }
 
+  function trialEnd(m) { const j = m.created_at ? new Date(m.created_at) : new Date(); return RH.addDays(new Date(j.getFullYear(), j.getMonth(), j.getDate()), 30); }
+  function trialText(m) {
+    const end = trialEnd(m), left = Math.round((end - RH.today()) / 86400000);
+    const when = end.toLocaleDateString("en-CA", { month: "long", day: "numeric" });
+    return left > 0 ? `Free trial: ${left} day${left === 1 ? "" : "s"} left (until ${when}). Then $3.99 a month, locked in for the first 100 members. Cancel anytime.`
+      : "Your free 30 days are over. $3.99 a month, locked in for the first 100 members. Cancel anytime.";
+  }
+
   // ---------- Me ----------
   function renderMe() {
     const m = st.member;
@@ -325,7 +333,7 @@
       <div id="prev"></div>
       <div class="muted" style="margin-top:6px">Schedule changed? Update this and your home weeks move with it.</div>
       <button class="main" id="save">Save changes</button>
-      <div class="card" style="margin-top:24px"><b>Plan</b><div class="muted">Free during the test. Alerts at $3.99/month after launch, locked for the first 100 members.</div></div>
+      <div class="card" style="margin-top:24px"><b>Plan</b><div class="muted">${trialText(m)}</div></div>
       <button class="ghost" id="out" style="margin-top:12px">Sign out</button>
       <div class="muted" style="margin-top:16px">To delete your account, email hello@rotahaus.ca.</div>
       ${RHData.demo ? '<a class="link" href="admin.html" style="display:inline-block;margin-top:16px;text-decoration:none">Open the admin screen (demo only) ›</a>' : ""}`;

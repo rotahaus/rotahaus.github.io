@@ -74,7 +74,7 @@
       <div class="card scroll">${expiring.length ? `<table><thead><tr><th>Member</th><th>Ticket</th><th>Expires</th><th>Days left</th></tr></thead><tbody>${expiring.map(t => { const m = byId(t.member_id), n = RH.daysLeft(t.expires_on); return `<tr><td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div></td><td>${E(t.name)}</td><td>${RH.fmt(t.expires_on)}</td><td><span class="badge ${n <= 30 ? "b-red" : "b-warn"}">${n < 0 ? "Expired" : n}</span></td></tr>`; }).join("")}</tbody></table>` : '<div class="muted">None.</div>'}</div>
 
       <h2>All members</h2>
-      <div class="card scroll">${M.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Rotation</th><th>Next home</th><th>Edmonton</th><th>Would pay</th><th>Joined</th></tr></thead><tbody>${withWeeks.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.phone || "-")}</td><td>${E(m.rotation)}</td><td>${w ? RH.fmt(w.start) : ""}</td><td>${m.lives_in_edmonton ? "Yes" : "No"}</td><td>${payLabel(m)}</td><td>${m.created_at ? E(new Date(m.created_at).toLocaleDateString("en-CA")) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No members yet.</div>'}</div>`;
+      <div class="card scroll">${M.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Rotation</th><th>Next home</th><th>Edmonton</th><th>Would pay</th><th>Joined</th><th>Trial ends</th></tr></thead><tbody>${withWeeks.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.phone || "-")}</td><td>${E(m.rotation)}</td><td>${w ? RH.fmt(w.start) : ""}</td><td>${m.lives_in_edmonton ? "Yes" : "No"}</td><td>${payLabel(m)}</td><td>${m.created_at ? E(new Date(m.created_at).toLocaleDateString("en-CA")) : ""}</td><td>${m.created_at ? trialCell(m.created_at) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No members yet.</div>'}</div>`;
 
     view.querySelectorAll("[data-save]").forEach(btn => btn.onclick = async () => {
       const tr = btn.closest("tr"), id = Number(tr.dataset.id), patch = {};
@@ -86,14 +86,19 @@
     $("#csv").onclick = () => downloadCSV(withWeeks);
   }
 
+  function trialCell(iso) {
+    const j = new Date(iso), end = RH.addDays(new Date(j.getFullYear(), j.getMonth(), j.getDate()), 30), left = Math.round((end - RH.today()) / 86400000);
+    return RH.fmt(RH.toISO(end)) + (left > 0 ? ` <span class="muted">(${left}d)</span>` : ' <span class="badge b-warn">Ended</span>');
+  }
   function payLabel(m) { return m.pay_answer === "yes" ? "Yes" : m.pay_answer === "no" ? "No" : m.pay_answer === "maybe" ? "Maybe" : "Not asked yet"; }
   function toLocal(iso) { const d = new Date(iso); return RH.toISO(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function alertBox(msg) { const p = document.createElement("p"); p.className = "err"; p.textContent = msg; view.prepend(p); }
   function downloadCSV(rows) {
-    const head = ["Name", "Email", "Phone", "Rotation", "Next days off", "Lives in Edmonton?", "Would pay?", "Tickets tracked", "Joined"];
+    const head = ["Name", "Email", "Phone", "Rotation", "Next days off", "Lives in Edmonton?", "Would pay?", "Tickets tracked", "Joined", "Trial ends"];
     const cell = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
     const lines = [head.map(cell).join(",")].concat(rows.map(({ m, w }) => [m.first_name, m.email, m.phone || "", m.rotation, w ? w.start : "", m.lives_in_edmonton ? "Yes" : "No",
-      payLabel(m), T.filter(t => t.member_id === m.id).map(t => t.name).join("; "), m.created_at ? m.created_at.slice(0, 10) : ""].map(cell).join(",")));
+      payLabel(m), T.filter(t => t.member_id === m.id).map(t => t.name).join("; "), m.created_at ? m.created_at.slice(0, 10) : "",
+      m.created_at ? (d => RH.toISO(RH.addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), 30)))(new Date(m.created_at)) : ""].map(cell).join(",")));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = "rotahaus-members.csv"; a.click();
   }
 
