@@ -26,11 +26,35 @@
     };
   }
 
-  let M = [], T = [], B = [];
+  let M = [], T = [], B = [], AI = null, aiTimer = null;
   async function load() {
     try { [M, T, B] = await Promise.all([RHData.allMembers(), RHData.allTickets(), RHData.allBookings()]); }
     catch (e) { view.innerHTML = '<p class="err">' + E(e.message) + '</p>'; return; }
+    try { AI = await RHData.aiCall("status"); } catch (e) { AI = { error: e.message }; }
     render();
+    // While an AI call is running, check again every 20 seconds
+    clearTimeout(aiTimer);
+    if (B.some(b => b.ai_status === "calling" || b.ai_status === "analyzing")) aiTimer = setTimeout(load, 20000);
+  }
+  const aiReady = () => AI && AI.agent_id && AI.from_number;
+  function aiCard() {
+    if (!AI || AI.demo) return '<div class="card"><b>AI calling</b><div class="muted">Not available in demo mode.</div></div>';
+    if (AI.error) return `<div class="card"><b>AI calling</b><div class="muted">Not deployed yet (${E(AI.error)}).</div></div>`;
+    if (aiReady()) return `<div class="card"><b>AI calling is on.</b> <span class="muted">Calls come from ${E(AI.from_number)}. Use 📞 AI call on a request that has the business's phone. Calls run Mon–Sat, 8am–6pm.</span></div>`;
+    if (!AI.has_key) return '<div class="card"><b>AI calling: add your Retell key.</b><div class="muted">In Supabase, Edge Functions > Secrets, add RETELL_API_KEY. Then reload this page.</div></div>';
+    return '<div class="card"><b>AI calling: one step left.</b><div class="muted" style="margin:4px 0 10px">Creates the AI caller in Retell and buys a Canadian phone number for it ($2 a month, billed by Retell).</div><button class="ghost" id="aiSetup">Set up AI calling</button></div>';
+  }
+  function aiCell(b) {
+    const label = { calling: "AI calling…", analyzing: "AI call ended, reading result…", booked: "AI booked it", "needs you": "AI: needs you", "not booked": "AI: not booked" }[b.ai_status];
+    if (!label) return "";
+    const cls = b.ai_status === "booked" ? "b-ok" : b.ai_status === "calling" || b.ai_status === "analyzing" ? "b-grey" : "b-warn";
+    const r = b.ai_result || {};
+    return `<div class="badge ${cls}" style="display:inline-block;margin-top:4px">${label}</div>` +
+      (b.ai_summary ? `<div class="muted" style="margin-top:4px">${E(b.ai_summary)}</div>` : "") +
+      (r.price_quoted ? `<div class="muted"><b>Price:</b> ${E(r.price_quoted)}</div>` : "") +
+      (r.notes_for_client ? `<div class="muted"><b>For member:</b> ${E(r.notes_for_client)}</div>` : "") +
+      (b.ai_status === "booked" ? '<div class="muted"><b>Check the time, set Booked, press Save.</b></div>' : "") +
+      (b.ai_recording_url ? `<div><a href="${E(b.ai_recording_url)}" target="_blank" rel="noopener">Listen to the call</a></div>` : "");
   }
   const byId = id => M.find(m => m.id === id) || {};
 
@@ -57,15 +81,16 @@
       <p style="margin-top:12px">${verdict} <button class="link" id="csv">Download members CSV</button></p>
 
       <h2>Booking requests</h2>
+      ${aiCard()}
       <div class="card scroll">${B.length ? `<table><thead><tr><th>Asked</th><th>Member</th><th>Service</th><th>Wanted</th><th>Details</th><th>Status</th><th>Booked with</th><th>Booked for</th><th></th></tr></thead><tbody>
         ${B.map(b => { const m = byId(b.member_id); return `<tr data-id="${b.id}">
           <td>${E(new Date(b.created_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" }))}</td>
           <td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div><div class="muted"><b>${E(b.contact || "Email")}</b>${b.contact_phone ? " · " + E(b.contact_phone) : ""}${b.contact && b.contact !== "Email" ? " (they also get the email)" : ""}</div>${b.notified_booked_for ? '<div class="badge b-ok" style="display:inline-block;margin-top:4px">Confirmation sent</div>' : ""}</td>
-          <td>${E(b.service)}${extraFee(b, m) ? '<div class="badge b-warn" style="display:inline-block;margin-top:4px">Extra $3</div>' : ""}</td><td>${b.wanted_date ? RH.fmt(b.wanted_date) : "Any"}</td><td>${E(b.note || "")}${b.place_name ? `<div><b>Wants:</b> <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.place_name + " " + (b.place_address || "") + " Edmonton")}" target="_blank" rel="noopener">${E(b.place_name)}</a>${b.place_phone ? " · " + E(b.place_phone) : ""}</div>` : '<div class="muted">You choose the place</div>'}</td>
+          <td>${E(b.service)}${aiCell(b)}${extraFee(b, m) ? '<div class="badge b-warn" style="display:inline-block;margin-top:4px">Extra $3</div>' : ""}</td><td>${b.wanted_date ? RH.fmt(b.wanted_date) : "Any"}</td><td>${E(b.note || "")}${b.place_name ? `<div><b>Wants:</b> <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.place_name + " " + (b.place_address || "") + " Edmonton")}" target="_blank" rel="noopener">${E(b.place_name)}</a>${b.place_phone ? " · " + E(b.place_phone) : ""}</div>` : '<div class="muted">You choose the place</div>'}</td>
           <td><select data-f="status">${["Requested", "Booked", "Done", "Cancelled"].map(s => `<option ${s === b.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
           <td><input data-f="booked_with" type="text" value="${E(b.booked_with || "")}" placeholder="Shop"></td>
           <td><input data-f="booked_for" type="datetime-local" value="${b.booked_for ? E(toLocal(b.booked_for)) : ""}"></td>
-          <td><button class="ghost" data-save>Save</button></td></tr>`; }).join("")}</tbody></table>` : '<div class="muted">No requests yet.</div>'}</div>
+          <td><button class="ghost" data-save>Save</button>${aiReady() && b.status === "Requested" && b.place_phone && b.ai_status !== "calling" && b.ai_status !== "analyzing" ? `<button class="ghost" data-ai style="margin-top:6px;white-space:nowrap">📞 AI call</button>` : ""}</td></tr>`; }).join("")}</tbody></table>` : '<div class="muted">No requests yet.</div>'}</div>
 
       <h2>Places</h2>
       <div class="card">
@@ -101,6 +126,19 @@
         await load(); if (note) alertBox(note);
       } catch (e) { alertBox(e.message); btn.disabled = false; }
     });
+    view.querySelectorAll("[data-ai]").forEach(btn => btn.onclick = async () => {
+      const id = Number(btn.closest("tr").dataset.id), b = B.find(x => x.id === id);
+      if (!confirm(`The AI assistant will phone ${b.place_name || "the business"} (${b.place_phone}) now to book: ${b.service}. It says it's an automated assistant. Costs about 20 to 50 cents. Call now?`)) return;
+      btn.disabled = true;
+      try { await RHData.aiCall("call", { booking_id: id }); await load(); alertBox("Calling now. The result shows here in a few minutes, and you'll get an email."); }
+      catch (e) { alertBox(e.message); btn.disabled = false; }
+    });
+    if ($("#aiSetup")) $("#aiSetup").onclick = async () => {
+      if (!confirm("Set up AI calling? This creates the AI caller in your Retell account and buys a Canadian phone number for $2 a month (billed by Retell).")) return;
+      $("#aiSetup").disabled = true;
+      try { const r = await RHData.aiCall("setup", { buy_number: true }); await load(); alertBox("AI calling is set up. Calls will come from " + r.from_number + "."); }
+      catch (e) { alertBox(e.message); $("#aiSetup").disabled = false; }
+    };
     $("#csv").onclick = () => downloadCSV(withWeeks);
     $("#pgo").onclick = searchPlaces;
     $("#pq").onkeydown = e => { if (e.key === "Enter") searchPlaces(); };

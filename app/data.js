@@ -71,6 +71,14 @@
       if (S.demo) return 100 - db().members.length;
       try { const { data, error } = await S.sb.rpc("founding_spots_left"); if (error) throw error; return data; } catch (e) { return null; }
     },
+    // AI booking calls (admin only): "status", "setup", "call"
+    async aiCall(action, payload) {
+      if (S.demo) return { demo: true, has_key: false };
+      const { data, error } = await S.sb.functions.invoke("ai-call", { body: { action, ...(payload || {}) } });
+      if (error) { let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch (e) {} throw new Error(msg); }
+      if (data && data.error) throw new Error(data.error);
+      return data;
+    },
     async cancelBooking(id) { return API.updateBooking(id, { status: "Cancelled" }); },
 
     // ----- places (Edmonton list in the database) -----
