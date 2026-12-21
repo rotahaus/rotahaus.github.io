@@ -104,6 +104,9 @@
       <p class="sub">Takes about a minute. We use this to work out your home weeks and remind you before tickets expire.</p>
       <label for="fn">First name</label>
       <input id="fn" type="text" autocomplete="given-name" value="${E(d.first_name)}">
+      <label for="ph">Mobile number (optional)</label>
+      <input id="ph" type="tel" autocomplete="tel" inputmode="tel" placeholder="e.g. 780 555 0123" value="${E(d.phone || "")}">
+      <div class="muted" style="margin-top:6px">Only used to text you about your bookings.</div>
       <label>Rotation (days on / days off)</label>${rotPicker(d.rotation, d.customRot)}
       <label for="fo">First day of your next days off</label>
       <input id="fo" type="date" value="${E(d.first_day_off)}">
@@ -119,7 +122,7 @@
       <button class="main" id="save">Finish</button>
       <div id="msg"></div>`;
     const keep = () => {
-      d.first_name = $("#fn").value; d.first_day_off = $("#fo").value; d.consent = $("#ok").checked;
+      d.first_name = $("#fn").value; d.phone = $("#ph").value; d.first_day_off = $("#fo").value; d.consent = $("#ok").checked;
       if (d.customRot) d.rotation = readCustom();
       view.querySelectorAll("[data-ticket]").forEach(i => d.tickets[i.dataset.ticket] = i.value);
     };
@@ -133,13 +136,14 @@
     });
     $("#save").onclick = async () => {
       keep();
-      const err = !d.first_name.trim() ? "Add your first name." : !RH.parseRot(d.rotation) ? (d.customRot ? "Enter your days on and days off as numbers." : "Pick your rotation.") : !d.first_day_off ? "Add the first day of your next days off." :
+      const phoneOk = !d.phone.trim() || (d.phone.replace(/\D/g, "").length >= 10 && d.phone.replace(/\D/g, "").length <= 11);
+      const err = !d.first_name.trim() ? "Add your first name." : !phoneOk ? "Check your mobile number (10 digits), or leave it blank." : !RH.parseRot(d.rotation) ? (d.customRot ? "Enter your days on and days off as numbers." : "Pick your rotation.") : !d.first_day_off ? "Add the first day of your next days off." :
         Object.entries(d.tickets).some(([, v]) => !v) ? "Add an expiry date for each ticket you picked." : !d.consent ? "Tick the box to agree." : "";
       if (err) { $("#msg").innerHTML = '<p class="err">' + err + '</p>'; return; }
       $("#save").disabled = true;
       try {
         const u = st.session.user;
-        await RHData.saveMember({ id: u.id, email: u.email, first_name: d.first_name.trim(), rotation: d.rotation, first_day_off: d.first_day_off,
+        await RHData.saveMember({ id: u.id, email: u.email, first_name: d.first_name.trim(), phone: d.phone.trim() || null, rotation: d.rotation, first_day_off: d.first_day_off,
           lives_in_edmonton: d.lives_in_edmonton === "true" });
         for (const [name, exp] of Object.entries(d.tickets)) await RHData.addTicket({ member_id: u.id, name, expires_on: exp });
         st.draft = null; await loadAll(); st.tab = "home"; render(); toast("You're set up.");
@@ -219,6 +223,7 @@
         <div><div class="field">WHEN</div><b>${E(whenText(b))}</b></div>
         <div><div class="field">WHERE</div><b>${b.booked_with ? E(b.booked_with) : "We'll confirm the shop"}</b></div>
         ${b.note ? `<div><div class="field">DETAILS</div>${E(b.note)}</div>` : ""}
+        ${b.contact ? `<div><div class="field">WE'LL REACH YOU BY</div>${E(b.contact)}${b.contact_phone ? " · " + E(b.contact_phone) : ""}</div>` : ""}
       </div>
       ${b.status === "Cancelled" || b.status === "Done" ? "" : `<button class="dark" id="cx">Cancel this request</button>
       <div class="muted" style="margin-top:8px">Need a different time? Cancel and book again, or email hello@rotahaus.ca.</div>`}`;
@@ -241,6 +246,7 @@
   }
   function renderBook(done) {
     const b = st.book || (st.book = { service: "", wanted_date: "", note: "" });
+    if (!b.contact) b.contact = st.member.phone ? "Text" : "Email";
     if (done) {
       view.innerHTML = `<h1>Request sent</h1><div class="card"><b>${E(done.service)}</b><div class="muted">${done.wanted_date ? RH.fmt(done.wanted_date) : "Any day in your home week"}</div>
         <p>We'll book it and let you know the time and place. You'll see it on your Home screen.</p></div>
@@ -258,15 +264,22 @@
       <select id="wd"><option value="">Any day in my home week</option>${days.map(d => `<option value="${d}" ${b.wanted_date === d ? "selected" : ""}>${RH.fmt(d)}</option>`).join("")}</select>
       <label for="nt">Details (optional)</label>
       <textarea id="nt" placeholder="e.g. Ford F-150, synthetic oil. Or: fade, morning if possible.">${E(b.note)}</textarea>
+      <label>Best way to reach you about this</label>
+      ${pills("contact", ["Text", "Call", "Email"], b.contact)}
+      ${b.contact !== "Email" ? `<input id="bp" type="tel" inputmode="tel" placeholder="Mobile number" value="${E(b.phone || st.member.phone || "")}" style="margin-top:10px">` : ""}
       <button class="main" id="send">Send request</button><div id="msg"></div>`;
-    const keep = () => { b.wanted_date = $("#wd").value; b.note = $("#nt").value; };
-    bindPills((g, v) => { keep(); b.service = v; renderBook(); });
+    const keep = () => { b.wanted_date = $("#wd").value; b.note = $("#nt").value; if ($("#bp")) b.phone = $("#bp").value; };
+    bindPills((g, v) => { keep(); b[g] = v; renderBook(); });
     $("#send").onclick = async () => {
       keep();
       if (!b.service) { $("#msg").innerHTML = '<p class="err">Pick what you need.</p>'; return; }
+      const digits = (b.phone || "").replace(/\D/g, "");
+      if (b.contact !== "Email" && (digits.length < 10 || digits.length > 11)) { $("#msg").innerHTML = '<p class="err">Add your mobile number, or choose Email.</p>'; return; }
       $("#send").disabled = true;
       try {
-        await RHData.addBooking({ member_id: st.session.user.id, service: b.service, wanted_date: b.wanted_date || null, note: b.note.trim() || null });
+        await RHData.addBooking({ member_id: st.session.user.id, service: b.service, wanted_date: b.wanted_date || null, note: b.note.trim() || null,
+          contact: b.contact, contact_phone: b.contact === "Email" ? null : b.phone.trim() });
+        if (b.contact !== "Email" && !st.member.phone) { await RHData.saveMember({ ...st.member, phone: b.phone.trim() }); await loadAll(); }
         st.bookings = await RHData.bookings(st.session.user.id);
         const sent = { ...b }; st.book = null; renderBook(sent);
       } catch (e) { $("#msg").innerHTML = '<p class="err">' + E(e.message) + '</p>'; $("#send").disabled = false; }
@@ -304,6 +317,8 @@
     view.innerHTML = `
       <h1>${E(m.first_name)}</h1>
       <p class="sub">${E(m.email)}</p>
+      <label for="mph">Mobile number (optional)</label>
+      <input id="mph" type="tel" inputmode="tel" value="${E(m.phone || "")}" placeholder="e.g. 780 555 0123">
       <label>Rotation (days on / days off)</label><div id="rp">${rotPicker(m.rotation)}</div>
       <label for="fo">First day of a days-off block</label>
       <input id="fo" type="date" value="${E(m.first_day_off)}">
@@ -327,7 +342,9 @@
       const fo = $("#fo").value; if (!fo) return toast("Add a date");
       if (ed.custom) ed.rotation = readCustom();
       if (!RH.parseRot(ed.rotation)) return toast("Enter days on and days off as numbers");
-      await RHData.saveMember({ ...m, rotation: ed.rotation, first_day_off: fo });
+      const ph = $("#mph").value.trim(), pd = ph.replace(/\D/g, "");
+      if (ph && (pd.length < 10 || pd.length > 11)) return toast("Check your mobile number");
+      await RHData.saveMember({ ...m, phone: ph || null, rotation: ed.rotation, first_day_off: fo });
       await loadAll(); toast("Saved");
     };
     $("#out").onclick = async () => { await RHData.signOut(); st.member = null; st.session = RHData.demo ? await RHData.session() : null; render(); };

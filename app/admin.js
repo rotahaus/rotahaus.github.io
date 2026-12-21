@@ -60,7 +60,7 @@
       <div class="card scroll">${B.length ? `<table><thead><tr><th>Asked</th><th>Member</th><th>Service</th><th>Wanted</th><th>Details</th><th>Status</th><th>Booked with</th><th>Booked for</th><th></th></tr></thead><tbody>
         ${B.map(b => { const m = byId(b.member_id); return `<tr data-id="${b.id}">
           <td>${E(new Date(b.created_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" }))}</td>
-          <td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div></td>
+          <td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div><div class="muted"><b>${E(b.contact || "Email")}</b>${b.contact_phone ? " · " + E(b.contact_phone) : ""}</div></td>
           <td>${E(b.service)}</td><td>${b.wanted_date ? RH.fmt(b.wanted_date) : "Any"}</td><td>${E(b.note || "")}</td>
           <td><select data-f="status">${["Requested", "Booked", "Done", "Cancelled"].map(s => `<option ${s === b.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
           <td><input data-f="booked_with" type="text" value="${E(b.booked_with || "")}" placeholder="Shop"></td>
@@ -74,7 +74,7 @@
       <div class="card scroll">${expiring.length ? `<table><thead><tr><th>Member</th><th>Ticket</th><th>Expires</th><th>Days left</th></tr></thead><tbody>${expiring.map(t => { const m = byId(t.member_id), n = RH.daysLeft(t.expires_on); return `<tr><td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div></td><td>${E(t.name)}</td><td>${RH.fmt(t.expires_on)}</td><td><span class="badge ${n <= 30 ? "b-red" : "b-warn"}">${n < 0 ? "Expired" : n}</span></td></tr>`; }).join("")}</tbody></table>` : '<div class="muted">None.</div>'}</div>
 
       <h2>All members</h2>
-      <div class="card scroll">${M.length ? `<table><thead><tr><th>Name</th><th>Rotation</th><th>Next home</th><th>Edmonton</th><th>Would pay</th><th>Joined</th></tr></thead><tbody>${withWeeks.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.rotation)}</td><td>${w ? RH.fmt(w.start) : ""}</td><td>${m.lives_in_edmonton ? "Yes" : "No"}</td><td>${payLabel(m)}</td><td>${m.created_at ? E(new Date(m.created_at).toLocaleDateString("en-CA")) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No members yet.</div>'}</div>`;
+      <div class="card scroll">${M.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Rotation</th><th>Next home</th><th>Edmonton</th><th>Would pay</th><th>Joined</th></tr></thead><tbody>${withWeeks.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.phone || "-")}</td><td>${E(m.rotation)}</td><td>${w ? RH.fmt(w.start) : ""}</td><td>${m.lives_in_edmonton ? "Yes" : "No"}</td><td>${payLabel(m)}</td><td>${m.created_at ? E(new Date(m.created_at).toLocaleDateString("en-CA")) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No members yet.</div>'}</div>`;
 
     view.querySelectorAll("[data-save]").forEach(btn => btn.onclick = async () => {
       const tr = btn.closest("tr"), id = Number(tr.dataset.id), patch = {};
@@ -90,9 +90,9 @@
   function toLocal(iso) { const d = new Date(iso); return RH.toISO(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function alertBox(msg) { const p = document.createElement("p"); p.className = "err"; p.textContent = msg; view.prepend(p); }
   function downloadCSV(rows) {
-    const head = ["Name", "Email", "Rotation", "Next days off", "Lives in Edmonton?", "Would pay?", "Tickets tracked", "Joined"];
+    const head = ["Name", "Email", "Phone", "Rotation", "Next days off", "Lives in Edmonton?", "Would pay?", "Tickets tracked", "Joined"];
     const cell = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-    const lines = [head.map(cell).join(",")].concat(rows.map(({ m, w }) => [m.first_name, m.email, m.rotation, w ? w.start : "", m.lives_in_edmonton ? "Yes" : "No",
+    const lines = [head.map(cell).join(",")].concat(rows.map(({ m, w }) => [m.first_name, m.email, m.phone || "", m.rotation, w ? w.start : "", m.lives_in_edmonton ? "Yes" : "No",
       payLabel(m), T.filter(t => t.member_id === m.id).map(t => t.name).join("; "), m.created_at ? m.created_at.slice(0, 10) : ""].map(cell).join(",")));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = "rotahaus-members.csv"; a.click();
   }
