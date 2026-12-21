@@ -3,7 +3,7 @@
   const $ = s => document.querySelector(s);
   const E = RH.esc;
   const view = $("#view");
-  const st = { session: null, member: null, tickets: [], bookings: [], tab: "home", draft: null, book: null };
+  const st = { spots: null, session: null, member: null, tickets: [], bookings: [], tab: "home", draft: null, book: null };
 
   $("#logo").innerHTML = RH.LOGO;
   if (RHData.demo) $("#demo").innerHTML = '<div class="demo">Demo mode: anything you enter stays on this device. <a href="admin.html" style="color:inherit;font-weight:700">Open admin screen ›</a></div>';
@@ -18,6 +18,7 @@
   async function boot() {
     try {
       st.session = await RHData.session();
+      st.spots = await RHData.spotsLeft();
       if (st.session) await loadAll();
     } catch (e) { view.innerHTML = '<p class="err">Could not load: ' + E(e.message) + '</p>'; return; }
     render();
@@ -42,7 +43,7 @@
   function renderSignIn(sent) {
     view.innerHTML = `
       <h1>Your days off, handled.</h1>
-      <p class="sub">Ticket reminders and home-week bookings for rotation workers. Free for your first 60 days.</p>
+      <p class="sub">Ticket reminders and home-week bookings for rotation workers.</p>${offerHTML()}
       ${sent ? `<div class="card"><b>Check your email.</b><div class="muted">We sent a sign-in link to ${E(sent)}. Open it on the device you want to use.</div></div>` : `
       <label for="em">Email</label>
       <input id="em" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
@@ -101,7 +102,7 @@
     const d = st.draft || (st.draft = { first_name: "", rotation: "", first_day_off: "", lives_in_edmonton: "true", tickets: {}, consent: false });
     view.innerHTML = `
       <h1>Set up your account</h1>
-      <p class="sub">Takes about a minute. Free for your first 60 days. After that: Alerts $3.99 a month, or Concierge $7.99 a month and we book everything for you. We use this to work out your home weeks and remind you before tickets expire.</p>
+      <p class="sub">Takes about a minute. ${offerText()} After that: Concierge $7.99 a month (we book everything for you) or Alerts $3.99 a month. We use this to work out your home weeks and remind you before tickets expire.</p>
       <label for="fn">First name</label>
       <input id="fn" type="text" autocomplete="given-name" value="${E(d.first_name)}">
       <label for="ph">Mobile number (optional)</label>
@@ -185,7 +186,7 @@
         <h1>${head}</h1>
         <div class="muted">Home week: ${short(w.start)} – ${short(w.end)}</div>
       </div>
-      ${m.pay_answer ? "" : `<div class="card"><b>Quick question</b><div class="muted" style="margin:4px 0 10px">After your free 60 days, which would you pick?</div>
+      ${m.pay_answer ? "" : `<div class="card"><b>Quick question</b><div class="muted" style="margin:4px 0 10px">After your free ${RH.trialDays(m)} days, which would you pick?</div>
         <div class="pills"><button class="pill" data-pay="concierge">Concierge $7.99</button><button class="pill" data-pay="alerts">Alerts $3.99</button><button class="pill" data-pay="no">Neither</button></div></div>`}
       <h2>Booked for your home week</h2>
       ${open.length ? open.map(b => `<button class="tap" data-open="${b.id}"><span><div class="t">${E(title(b))}</div><div class="s">${E(whenText(b))}</div></span>${badge(b.status)}</button>`).join("")
@@ -270,6 +271,7 @@
       <label>How should we send you the confirmed time?</label>
       ${pills("contact", ["Text", "Call", "Email"], b.contact)}
       ${b.contact !== "Email" ? `<input id="bp" type="tel" inputmode="tel" placeholder="Mobile number" value="${E(b.phone || st.member.phone || "")}" style="margin-top:10px">` : ""}
+      ${capNotice()}
       <button class="main" id="send">Send request</button><div id="msg"></div>`;
     const keep = () => { b.wanted_date = $("#wd").value; b.note = $("#nt").value; if ($("#bp")) b.phone = $("#bp").value; if ($("#area")) b.area = $("#area").value; };
     bindPills((g, v) => { keep(); if (g === "service" && v !== b.service) { b.places = null; b.place = null; b.placeErr = ""; } b[g] = v; renderBook(); });
@@ -307,6 +309,14 @@
         const sent = { ...b }; st.book = null; renderBook(sent);
       } catch (e) { $("#msg").innerHTML = '<p class="err">' + E(e.message) + '</p>'; $("#send").disabled = false; }
     };
+  }
+
+  // After the free trial, Concierge includes RH.INCLUDED_BOOKINGS bookings a month; more are $3 each
+  function capNotice() {
+    if (RH.inTrial(st.member)) return "";
+    const used = RH.monthIndex(st.bookings.map(x => ({ ...x, member_id: st.member.id })), { member_id: st.member.id });
+    if (used < RH.INCLUDED_BOOKINGS) return `<div class="muted" style="margin-top:12px">${used} of ${RH.INCLUDED_BOOKINGS} bookings used this month.</div>`;
+    return `<div class="card" style="margin-top:14px;background:var(--warnbg);color:var(--warn)"><b>You've used your ${RH.INCLUDED_BOOKINGS} bookings this month.</b> This one is $3 extra, added to your next bill.</div>`;
   }
 
   // "Where?" step: let RotaHaus choose, or pick from the closest places on the map
@@ -361,13 +371,20 @@
     };
   }
 
-  function trialEnd(m) { const j = m.created_at ? new Date(m.created_at) : new Date(); return RH.addDays(new Date(j.getFullYear(), j.getMonth(), j.getDate()), 60); }
+  function trialEnd(m) { return RH.trialEnd(m); }
   function trialText(m) {
     const end = trialEnd(m), left = Math.round((end - RH.today()) / 86400000);
     const when = end.toLocaleDateString("en-CA", { month: "long", day: "numeric" });
-    const plans = "<br><br><b>Concierge, $7.99 a month:</b> we book everything for your days off, plus all alerts.<br><b>Alerts, $3.99 a month:</b> home-week and ticket reminders only.<br><br>Prices locked in for the first 100 members. Cancel anytime.";
-    return (left > 0 ? `Free trial: ${left} day${left === 1 ? "" : "s"} left (until ${when}). Everything is included until then.` : "Your free 60 days are over.") + plans;
+    const plans = `<br><br><b>Concierge, $7.99 a month:</b> we book for your days off (${RH.INCLUDED_BOOKINGS} bookings a month included, $3 each after that), plus all alerts.<br><b>Alerts, $3.99 a month:</b> home-week and ticket reminders only.<br><br>Prices locked in for the first ${RH.FOUNDING_SPOTS} members. Cancel anytime.`;
+    return (left > 0 ? `Free trial: ${left} day${left === 1 ? "" : "s"} left (until ${when}). Unlimited bookings until then.` : `Your free ${RH.trialDays(m)} days are over.`) + plans;
   }
+  // Founding offer text, using the live count of spots left (st.spots: null = unknown)
+  function offerText() {
+    const n = st.spots;
+    if (n === 0) return "Free for your first 30 days.";
+    return `Founding offer: free for 60 days for our first ${RH.FOUNDING_SPOTS} members${n != null ? ` (${n} spot${n === 1 ? "" : "s"} left)` : ""}.`;
+  }
+  function offerHTML() { return `<div class="card" style="margin-top:14px"><b>${E(offerText())}</b><div class="muted">Then Concierge $7.99 a month or Alerts $3.99. No card needed to start.</div></div>`; }
 
   // ---------- Me ----------
   function renderMe() {

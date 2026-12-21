@@ -62,3 +62,14 @@
 
   window.RH = { PRESETS, parseRot, SERVICE_GROUPS, TICKETS, SERVICES, homeWeeks, fmt, daysLeft, toISO, today, addDays, LOGO, esc, makeStore };
 })();
+
+// ----- plans -----
+RH.FOUNDING_SPOTS = 100;   // first 100 members get 60 days free; later members 30
+RH.INCLUDED_BOOKINGS = 4;  // Concierge includes 4 bookings a month, then $3 each
+RH.trialDays = m => (m && m.trial_days) || 60;
+RH.trialEnd = m => { const j = m && m.created_at ? new Date(m.created_at) : new Date(); return RH.addDays(new Date(j.getFullYear(), j.getMonth(), j.getDate()), RH.trialDays(m)); };
+RH.inTrial = m => RH.trialEnd(m) > RH.today();
+// Bookings (not cancelled) this member made in the same calendar month, before the given one
+RH.monthIndex = (bookings, b) => { const k = (b.created_at || new Date().toISOString()).slice(0, 7);
+  return bookings.filter(x => x.member_id === b.member_id && x.status !== "Cancelled" && x.id !== b.id && (x.created_at || "").slice(0, 7) === k && (!b.created_at || x.created_at < b.created_at)).length; };
+

@@ -66,6 +66,11 @@
       if (data && data.error) throw new Error(data.error);
       return data;
     },
+    // Founding offer: how many of the first 100 spots are left (public, no sign-in needed)
+    async spotsLeft() {
+      if (S.demo) return 100 - db().members.length;
+      try { const { data, error } = await S.sb.rpc("founding_spots_left"); if (error) throw error; return data; } catch (e) { return null; }
+    },
     async cancelBooking(id) { return API.updateBooking(id, { status: "Cancelled" }); },
 
     // ----- places (Edmonton list in the database) -----
