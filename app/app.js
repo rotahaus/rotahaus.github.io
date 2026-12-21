@@ -42,8 +42,8 @@
   function renderSignIn(sent) {
     view.innerHTML = `
       <h1>Your days off, handled.</h1>
-      <p class="sub">Ticket reminders and home-week bookings for rotation workers. Free during the test.</p>
-      ${sent ? `<div class="card"><b>Check your email.</b><div class="muted">We sent a sign-in link to ${E(sent)}. Open it on this phone.</div></div>` : `
+      <p class="sub">Ticket reminders and home-week bookings for rotation workers. Free for your first 30 days.</p>
+      ${sent ? `<div class="card"><b>Check your email.</b><div class="muted">We sent a sign-in link to ${E(sent)}. Open it on the device you want to use.</div></div>` : `
       <label for="em">Email</label>
       <input id="em" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
       <button class="main" id="go">Email me a sign-in link</button>
