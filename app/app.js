@@ -375,14 +375,14 @@
   function trialText(m) {
     const end = trialEnd(m), left = Math.round((end - RH.today()) / 86400000);
     const when = end.toLocaleDateString("en-CA", { month: "long", day: "numeric" });
-    const plans = `<br><br><b>Concierge, $7.99 a month:</b> we book for your days off (${RH.INCLUDED_BOOKINGS} bookings a month included, $3 each after that), plus all alerts.<br><b>Alerts, $3.99 a month:</b> home-week and ticket reminders only.<br><br>Prices locked in for the first ${RH.FOUNDING_SPOTS} members. Cancel anytime.`;
+    const plans = `<br><br><b>Concierge, $7.99 a month:</b> we book for your days off (${RH.INCLUDED_BOOKINGS} bookings a month included, $3 each after that), plus all alerts.<br><b>Alerts, $3.99 a month:</b> home-week and ticket reminders only.<br><br>Cancel anytime.`;
     return (left > 0 ? `Free trial: ${left} day${left === 1 ? "" : "s"} left (until ${when}). Unlimited bookings until then.` : `Your free ${RH.trialDays(m)} days are over.`) + plans;
   }
-  // Founding offer text, using the live count of spots left (st.spots: null = unknown)
+  // Launch offer text, using the live count of spots left (st.spots: null = unknown)
   function offerText() {
     const n = st.spots;
     if (n === 0) return "Free for your first 30 days.";
-    return `Founding offer: free for 60 days for our first ${RH.FOUNDING_SPOTS} members${n != null ? ` (${n} spot${n === 1 ? "" : "s"} left)` : ""}.`;
+    return `Free for 60 days for the first ${RH.FOUNDING_SPOTS} members${n != null ? ` (${n} left)` : ""}.`;
   }
   function offerHTML() { return `<div class="card" style="margin-top:14px"><b>${E(offerText())}</b><div class="muted">Then Concierge $7.99 a month or Alerts $3.99. No card needed to start.</div></div>`; }
 
