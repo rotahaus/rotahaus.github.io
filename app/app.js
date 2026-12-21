@@ -117,7 +117,7 @@
       <div id="tdates">${Object.keys(d.tickets).map(t => `<label for="t_${E(t)}">${E(t)} expires</label><input type="date" data-ticket="${E(t)}" id="t_${E(t)}" value="${E(d.tickets[t])}">`).join("")}</div>
       <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400">
         <input type="checkbox" id="ok" ${d.consent ? "checked" : ""} style="width:22px;height:22px;margin-top:2px">
-        <span class="muted">I agree that RotaHaus stores my details to send reminders and handle my booking requests. We never sell your information or share your schedule. You can delete your account any time.</span>
+        <span class="muted">I agree that RotaHaus stores my details to send reminders and handle my booking requests. We never sell your information or share your schedule. You can delete your account any time. <a href="privacy.html" target="_blank" rel="noopener" style="color:var(--btn)">Privacy policy</a></span>
       </label>
       <button class="main" id="save">Finish</button>
       <div id="msg"></div>`;
@@ -250,7 +250,7 @@
     if (!b.where) b.where = "pick";
     if (done) {
       view.innerHTML = `<h1>Request sent</h1><div class="card"><b>${E(done.service)}</b><div class="muted">${done.wanted_date ? RH.fmt(done.wanted_date) : "Any day in your home week"}${done.place ? " · " + E(done.place.name) : ""}</div>
-        <p>We'll handle everything with the shop or clinic. When it's booked, you'll get the confirmed time and place, and it shows on your Home screen.</p></div>
+        <p>We'll handle everything with the shop or clinic and send you the confirmed time and place, usually within 24 hours. It also shows on your Home screen.</p></div>
         <button class="main" id="again">Book something else</button>`;
       $("#again").onclick = () => renderBook();
       return;
@@ -281,6 +281,11 @@
     };
     if ($("#near")) $("#near").onclick = () => search(RHPlaces.myLocation);
     if ($("#areaGo")) $("#areaGo").onclick = () => { const a = ($("#area").value || "").trim(); if (!a) return; search(() => RHPlaces.lookup(a)); };
+    view.querySelectorAll("[data-report]").forEach(a => a.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      const p = b.places[+a.dataset.report];
+      RHData.notify("report", { place_id: p.id, message: "Reported from the Book screen" }).then(() => toast("Thanks, we'll check it")).catch(() => toast("Couldn't send. Email hello@rotahaus.ca"));
+    });
     view.querySelectorAll("[data-place]").forEach(el => el.onclick = e => {
       if (e.target.closest("a")) return;
       keep(); const p = b.places[+el.dataset.place]; b.place = b.place && b.place.name === p.name ? null : p; renderBook();
@@ -293,9 +298,10 @@
       if (b.contact !== "Email" && (digits.length < 10 || digits.length > 11)) { $("#msg").innerHTML = '<p class="err">Add your mobile number, or choose Email.</p>'; return; }
       $("#send").disabled = true;
       try {
-        await RHData.addBooking({ member_id: st.session.user.id, service: b.service, wanted_date: b.wanted_date || null, note: b.note.trim() || null,
+        const newId = await RHData.addBooking({ member_id: st.session.user.id, service: b.service, wanted_date: b.wanted_date || null, note: b.note.trim() || null,
           contact: b.contact, contact_phone: b.contact === "Email" ? null : b.phone.trim(),
           ...(b.where === "choose" && b.place ? { place_name: b.place.name, place_address: b.place.address || null, place_phone: b.place.phone || null, place_lat: b.place.lat, place_lon: b.place.lon } : {}) });
+        RHData.notify("request", { booking_id: newId }).catch(() => {});
         if (b.contact !== "Email" && !st.member.phone) { await RHData.saveMember({ ...st.member, phone: b.phone.trim() }); await loadAll(); }
         st.bookings = await RHData.bookings(st.session.user.id);
         const sent = { ...b }; st.book = null; renderBook(sent);
@@ -320,9 +326,10 @@
     } else {
       h += `<div class="muted" style="margin:10px 0 4px">Tap one. Closest first.</div>` + b.places.map((p, i) => {
         const on = b.place && b.place.name === p.name;
-        return `<button class="tap" data-place="${i}" style="${on ? "outline:2px solid var(--btn)" : ""}"><span><div class="t">${on ? "✓ " : ""}${E(p.name)}</div>
+        return `<button class="tap" data-place="${i}" style="${on ? "outline:2px solid var(--btn)" : ""}"><span><div class="t">${on ? "✓ " : ""}${E(p.name)}${p.partner ? ' <span class="badge b-ok">★ Partner</span>' : ""}</div>
           <div class="s">${p.km < 1 ? Math.round(p.km * 1000) + " m" : p.km.toFixed(1) + " km"}${p.address ? " · " + E(p.address) : ""}</div></span>
-          <a class="link" href="${RHPlaces.mapLink(p)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:14px">Map</a></button>`;
+          <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><a class="link" href="${RHPlaces.mapLink(p)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:14px">Map</a>
+          ${p.id ? `<a class="link" href="#" data-report="${i}" style="text-decoration:none;font-size:12px;color:var(--muted)">Info wrong?</a>` : ""}</span></button>`;
       }).join("") + `<button class="link" id="near">Search again</button>`;
     }
     if (b.placeErr) h += `<p class="err">${E(b.placeErr)}</p>`;
@@ -378,7 +385,10 @@
       <button class="main" id="save">Save changes</button>
       <div class="card" style="margin-top:24px"><b>Plan</b><div class="muted">${trialText(m)}</div></div>
       <button class="ghost" id="out" style="margin-top:12px">Sign out</button>
-      <div class="muted" style="margin-top:16px">To delete your account, email hello@rotahaus.ca.</div>
+      <div style="margin-top:28px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <a href="privacy.html" target="_blank" rel="noopener" class="link" style="text-decoration:none">Privacy policy</a>
+        <button class="link" id="del" style="color:#9B2C1A">Delete my account</button>
+      </div>
       ${RHData.demo ? '<a class="link" href="admin.html" style="display:inline-block;margin-top:16px;text-decoration:none">Open the admin screen (demo only) ›</a>' : ""}`;
     const ed = { rotation: m.rotation, custom: !RH.PRESETS.includes(m.rotation) };
     view.onclick = e => {
@@ -397,6 +407,13 @@
       if (ph && (pd.length < 10 || pd.length > 11)) return toast("Check your mobile number");
       await RHData.saveMember({ ...m, phone: ph || null, rotation: ed.rotation, first_day_off: fo });
       await loadAll(); toast("Saved");
+    };
+    $("#del").onclick = async () => {
+      const d = $("#del");
+      if (d.dataset.sure !== "1") { d.dataset.sure = "1"; d.textContent = "Tap again to delete everything"; return; }
+      d.disabled = true; d.textContent = "Deleting…";
+      try { await RHData.notify("delete-account", {}); await RHData.signOut(); st.member = null; st.session = RHData.demo ? await RHData.session() : null; render(); toast("Your account was deleted"); }
+      catch (e) { d.disabled = false; d.textContent = "Delete my account"; toast("Couldn't delete: " + e.message); }
     };
     $("#out").onclick = async () => { await RHData.signOut(); st.member = null; st.session = RHData.demo ? await RHData.session() : null; render(); };
   }

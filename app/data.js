@@ -54,18 +54,35 @@
       return q(S.sb.from("bookings").select("*").eq("member_id", uid).order("created_at", { ascending: false }));
     },
     async addBooking(b) {
-      if (S.demo) { const d = db(); d.bookings.push({ id: d.seq++, status: "Requested", created_at: new Date().toISOString(), ...b }); save(d); return; }
-      await q(S.sb.from("bookings").insert(b));
+      if (S.demo) { const d = db(); const id = d.seq++; d.bookings.push({ id, status: "Requested", created_at: new Date().toISOString(), ...b }); save(d); return id; }
+      const row = await q(S.sb.from("bookings").insert(b).select("id").single());
+      return row.id;
+    },
+    // Emails: "request", "booked", "report", "delete-account"
+    async notify(action, payload) {
+      if (S.demo) return { ok: true, demo: true };
+      const { data, error } = await S.sb.functions.invoke("notify", { body: { action, ...payload } });
+      if (error) { let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch (e) {} throw new Error(msg); }
+      if (data && data.error) throw new Error(data.error);
+      return data;
     },
     async cancelBooking(id) { return API.updateBooking(id, { status: "Cancelled" }); },
 
     // ----- places (Edmonton list in the database) -----
     async places(cats) {
       if (S.demo) return [];
-      return q(S.sb.from("places").select("name,address,phone,lat,lon,partner").in("cat", cats).limit(1000));
+      return q(S.sb.from("places").select("id,name,address,phone,lat,lon,partner").in("cat", cats).eq("hidden", false).limit(1000));
     },
 
     // ----- admin -----
+    async searchPlaces(text, cat) {
+      if (S.demo) return [];
+      let qy = S.sb.from("places").select("*").order("partner", { ascending: false }).order("name").limit(40);
+      if (cat) qy = qy.eq("cat", cat);
+      if (text) qy = qy.ilike("name", "%" + text + "%");
+      return q(qy);
+    },
+    async updatePlace(id, patch) { if (S.demo) return; await q(S.sb.from("places").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id)); },
     async allMembers() { if (S.demo) return db().members; return q(S.sb.from("members").select("*").order("created_at", { ascending: false })); },
     async allTickets() { if (S.demo) return db().tickets; return q(S.sb.from("tickets").select("*").order("expires_on")); },
     async allBookings() { if (S.demo) return db().bookings.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)); return q(S.sb.from("bookings").select("*").order("created_at", { ascending: false })); },
