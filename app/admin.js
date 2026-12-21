@@ -1,0 +1,101 @@
+// RotaHaus admin screen: members, home weeks, booking requests, expiring tickets.
+(function () {
+  const $ = s => document.querySelector(s), E = RH.esc, view = $("#view");
+  $("#logo").innerHTML = RH.LOGO;
+  if (RHData.demo) $("#demo").innerHTML = '<div class="demo">Demo mode: showing data saved in this browser only. <a href="index.html" style="color:inherit;font-weight:700">‹ Back to the app</a></div>';
+
+  async function boot() {
+    const s = await RHData.session();
+    if (!s) return signIn();
+    if (!RHData.demo && s.user.email !== RHData.adminEmail) {
+      view.innerHTML = `<p class="err">Signed in as ${E(s.user.email)}. This page is only for ${E(RHData.adminEmail)}.</p><button class="ghost" id="out">Sign out</button>`;
+      $("#out").onclick = async () => { await RHData.signOut(); location.reload(); };
+      return;
+    }
+    load();
+  }
+  RHData.onAuth(s => { if (s) boot(); });
+
+  function signIn(sent) {
+    view.innerHTML = sent ? `<div class="card">Check ${E(RHData.adminEmail)} for the sign-in link.</div>` :
+      `<h1>Admin sign-in</h1><p class="sub">We'll email a sign-in link to ${E(RHData.adminEmail)}.</p><button class="main" id="go" style="max-width:360px">Email me the link</button><div id="msg"></div>`;
+    if (sent) return;
+    $("#go").onclick = async () => {
+      try { await RHData.sendLink(RHData.adminEmail, location.origin + location.pathname); signIn(true); }
+      catch (e) { $("#msg").innerHTML = '<p class="err">' + E(e.message) + '</p>'; }
+    };
+  }
+
+  let M = [], T = [], B = [];
+  async function load() {
+    try { [M, T, B] = await Promise.all([RHData.allMembers(), RHData.allTickets(), RHData.allBookings()]); }
+    catch (e) { view.innerHTML = '<p class="err">' + E(e.message) + '</p>'; return; }
+    render();
+  }
+  const byId = id => M.find(m => m.id === id) || {};
+
+  function render() {
+    const now = RH.today();
+    const withWeeks = M.map(m => ({ m, w: RH.homeWeeks(m.first_day_off, m.rotation, 1, now)[0] }));
+    const homeSoon = withWeeks.filter(x => x.w && x.w.daysUntil <= 7).sort((a, b) => a.w.daysUntil - b.w.daysUntil);
+    const expiring = T.filter(t => RH.daysLeft(t.expires_on) <= 60).sort((a, b) => a.expires_on.localeCompare(b.expires_on));
+    const open = B.filter(b => b.status === "Requested");
+    const pay = M.filter(m => m.would_pay === true).length;
+    const yeg = M.filter(m => m.lives_in_edmonton).length;
+    const pct = M.length ? Math.round(pay / M.length * 100) : 0;
+    const verdict = M.length >= 30 && pay / M.length >= 0.5 ? '<span class="badge b-ok">GO: pitch a contractor</span>' : '<span class="badge b-grey">Not yet (need 30 members, 50% would pay)</span>';
+
+    view.innerHTML = `
+      <h1>60-day test</h1>
+      <div class="stats">
+        <div class="card"><div class="muted">Members</div><div class="n">${M.length}</div></div>
+        <div class="card"><div class="muted">Would pay $3.99</div><div class="n">${pay} <span class="muted">(${pct}%)</span></div></div>
+        <div class="card"><div class="muted">Live in Edmonton</div><div class="n">${yeg}</div></div>
+        <div class="card"><div class="muted">Open requests</div><div class="n">${open.length}</div></div>
+        <div class="card"><div class="muted">Booked or done</div><div class="n">${B.filter(b => b.status === "Booked" || b.status === "Done").length}</div></div>
+      </div>
+      <p style="margin-top:12px">${verdict} <button class="link" id="csv">Download members CSV</button></p>
+
+      <h2>Booking requests</h2>
+      <div class="card scroll">${B.length ? `<table><thead><tr><th>Asked</th><th>Member</th><th>Service</th><th>Wanted</th><th>Details</th><th>Status</th><th>Booked with</th><th>Booked for</th><th></th></tr></thead><tbody>
+        ${B.map(b => { const m = byId(b.member_id); return `<tr data-id="${b.id}">
+          <td>${E(new Date(b.created_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" }))}</td>
+          <td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div></td>
+          <td>${E(b.service)}</td><td>${b.wanted_date ? RH.fmt(b.wanted_date) : "Any"}</td><td>${E(b.note || "")}</td>
+          <td><select data-f="status">${["Requested", "Booked", "Done", "Cancelled"].map(s => `<option ${s === b.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+          <td><input data-f="booked_with" type="text" value="${E(b.booked_with || "")}" placeholder="Shop"></td>
+          <td><input data-f="booked_for" type="datetime-local" value="${b.booked_for ? E(toLocal(b.booked_for)) : ""}"></td>
+          <td><button class="ghost" data-save>Save</button></td></tr>`; }).join("")}</tbody></table>` : '<div class="muted">No requests yet.</div>'}</div>
+
+      <h2>Home in the next 7 days</h2>
+      <div class="card scroll">${homeSoon.length ? `<table><thead><tr><th>Member</th><th>Rotation</th><th>Home</th></tr></thead><tbody>${homeSoon.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.rotation)}</td><td>${w.isHomeNow ? "Home now, until " + RH.fmt(w.end) : RH.fmt(w.start) + " to " + RH.fmt(w.end)}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">Nobody home in the next week.</div>'}</div>
+
+      <h2>Tickets expiring within 60 days</h2>
+      <div class="card scroll">${expiring.length ? `<table><thead><tr><th>Member</th><th>Ticket</th><th>Expires</th><th>Days left</th></tr></thead><tbody>${expiring.map(t => { const m = byId(t.member_id), n = RH.daysLeft(t.expires_on); return `<tr><td><b>${E(m.first_name || "?")}</b><div class="muted">${E(m.email || "")}</div></td><td>${E(t.name)}</td><td>${RH.fmt(t.expires_on)}</td><td><span class="badge ${n <= 30 ? "b-red" : "b-warn"}">${n < 0 ? "Expired" : n}</span></td></tr>`; }).join("")}</tbody></table>` : '<div class="muted">None.</div>'}</div>
+
+      <h2>All members</h2>
+      <div class="card scroll">${M.length ? `<table><thead><tr><th>Name</th><th>Rotation</th><th>Next home</th><th>Edmonton</th><th>Would pay</th><th>Joined</th></tr></thead><tbody>${withWeeks.map(({ m, w }) => `<tr><td><b>${E(m.first_name)}</b><div class="muted">${E(m.email)}</div></td><td>${E(m.rotation)}</td><td>${w ? RH.fmt(w.start) : ""}</td><td>${m.lives_in_edmonton ? "Yes" : "No"}</td><td>${payLabel(m)}</td><td>${m.created_at ? E(new Date(m.created_at).toLocaleDateString("en-CA")) : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="muted">No members yet.</div>'}</div>`;
+
+    view.querySelectorAll("[data-save]").forEach(btn => btn.onclick = async () => {
+      const tr = btn.closest("tr"), id = Number(tr.dataset.id), patch = {};
+      tr.querySelectorAll("[data-f]").forEach(i => patch[i.dataset.f] = i.value || null);
+      if (patch.booked_for) patch.booked_for = new Date(patch.booked_for).toISOString();
+      btn.disabled = true;
+      try { await RHData.updateBooking(id, patch); await load(); } catch (e) { alertBox(e.message); btn.disabled = false; }
+    });
+    $("#csv").onclick = () => downloadCSV(withWeeks);
+  }
+
+  function payLabel(m) { return m.pay_answer === "yes" ? "Yes" : m.pay_answer === "no" ? "No" : m.pay_answer === "maybe" ? "Maybe" : "Not asked yet"; }
+  function toLocal(iso) { const d = new Date(iso); return RH.toISO(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function alertBox(msg) { const p = document.createElement("p"); p.className = "err"; p.textContent = msg; view.prepend(p); }
+  function downloadCSV(rows) {
+    const head = ["Name", "Email", "Rotation", "Next days off", "Lives in Edmonton?", "Would pay?", "Tickets tracked", "Joined"];
+    const cell = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const lines = [head.map(cell).join(",")].concat(rows.map(({ m, w }) => [m.first_name, m.email, m.rotation, w ? w.start : "", m.lives_in_edmonton ? "Yes" : "No",
+      payLabel(m), T.filter(t => t.member_id === m.id).map(t => t.name).join("; "), m.created_at ? m.created_at.slice(0, 10) : ""].map(cell).join(",")));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = "rotahaus-members.csv"; a.click();
+  }
+
+  boot();
+})();
